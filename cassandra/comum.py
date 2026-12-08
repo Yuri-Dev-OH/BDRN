@@ -1,135 +1,88 @@
-"""Funções de entrada e exibição usadas por todos os módulos."""
-import math
+"""Leitura validada do teclado e exibição das linhas."""
 import re
-from collections.abc import Mapping
-from datetime import datetime
-from decimal import Decimal
-
-
-LIMITE_TEXTO = 100
-LIMITE_DESCRICAO = 500
+from decimal import Decimal, InvalidOperation
 
 
 def validar(campo, texto):
     """Confere e padroniza o valor digitado.
 
     Args:
-        campo: nome do campo; decide a regra (CPF, CNPJ/documento, e-mail).
+        campo: nome do campo; decide a regra (cpf, cnpj, email, categoria, codigo).
         texto: valor digitado, sem espaços nas pontas e não vazio.
 
     Returns:
         O valor padronizado, ou None (depois de imprimir o motivo) se inválido.
     """
-    nome = campo.lower()
-    limite = LIMITE_DESCRICAO if nome == "descricao" else LIMITE_TEXTO
-    if len(texto) > limite:
-        print(f"{campo}: máximo de {limite} caracteres.")
+    if len(texto) > 100:
+        print("Máximo de 100 caracteres.")
         return None
     digitos = re.sub(r"[.\-/ ]", "", texto)
-    if nome.startswith("cpf"):
+    if campo == "cpf":
         if re.fullmatch(r"[0-9]{11}", digitos):
             return f"{digitos[:3]}.{digitos[3:6]}.{digitos[6:9]}-{digitos[9:]}"
         print("CPF deve ter 11 dígitos.")
         return None
-    if nome.startswith("cnpj") or nome == "documento":
+    if campo == "cnpj":
         if re.fullmatch(r"[0-9]{14}", digitos):
             return digitos
         print("CNPJ deve ter 14 dígitos.")
         return None
-    if nome == "email" and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", texto):
+    if campo == "email" and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", texto):
         print("E-mail inválido (ex.: nome@site.com).")
         return None
+    # Chaves são comparadas letra a letra: padroniza maiúsculas e minúsculas.
+    if campo == "categoria":
+        return texto.lower()
+    if campo == "codigo":
+        return texto.upper()
     return texto
 
 
-def ler_obrigatorio(campo):
-    """Lê um texto não vazio e válido."""
+def ler(campo, rotulo=None, opcional=False):
+    """Lê um texto válido.
+
+    Args:
+        campo: regra de validação.
+        rotulo: texto mostrado na tela (padrão: o nome do campo).
+        opcional: se True, Enter devolve None.
+
+    Returns:
+        O valor padronizado, ou None.
+    """
     while True:
-        texto = input(campo + ": ").strip()
+        texto = input(f"{rotulo or campo}: ").strip()
         if not texto:
-            print("Preencha " + campo + ".")
+            if opcional:
+                return None
+            print("Campo obrigatório.")
             continue
         valor = validar(campo, texto)
         if valor is not None:
             return valor
 
 
-def ler_opcional(campo, atual):
-    """Lê um novo valor válido; devolve None se der Enter (mantém o atual)."""
+def numero(rotulo, inteiro=False, opcional=False):
+    """Lê um número maior que zero (int, ou Decimal com 2 casas)."""
     while True:
-        texto = input(f"{campo} [{atual}]: ").strip()
-        if not texto:
+        texto = input(rotulo + ": ").strip().replace(",", ".")
+        if not texto and opcional:
             return None
-        valor = validar(campo, texto)
-        if valor is not None:
-            return valor
-
-
-def confirmar(pergunta):
-    """Pergunta S/N e devolve True para 'S'."""
-    return input(pergunta + " (S/N): ").strip().upper() == "S"
-
-
-def converter_id(texto):
-    """Converte o texto em ID inteiro (1, 2, 3...); devolve None se for inválido."""
-    if texto.isascii() and texto.isdigit() and len(texto) <= 9:
-        return int(texto)
-    print("ID inválido. Digite o número do ID (ex.: 1).")
-    return None
-
-
-def numero(campo, inteiro=False, positivo=False):
-    """Lê um número não negativo (int, ou Decimal com 2 casas)."""
-    while True:
-        texto = input(campo + ": ").strip().replace(",", ".")
         try:
-            valor = int(texto) if inteiro else float(texto)
-            if math.isfinite(valor) and 0 <= valor <= 1000000000:
-                resultado = valor if inteiro else dinheiro(valor)
-                if resultado > 0 or not positivo:
-                    return resultado
-        except ValueError:
+            valor = Decimal(int(texto)) if inteiro else Decimal(texto).quantize(Decimal("0.01"))
+            if 0 < valor <= 1000000000:
+                return int(valor) if inteiro else valor
+        except (ValueError, InvalidOperation):
             pass
-        print("Informe um número válido, " + ("maior que zero" if positivo else "não negativo") + (" e inteiro." if inteiro else "."))
+        print("Informe um número maior que zero" + (" e inteiro." if inteiro else "."))
 
 
-def dinheiro(valor):
-    """Converte para Decimal com 2 casas (tipo `decimal` do Cassandra)."""
-    return Decimal(str(valor)).quantize(Decimal("0.01"))
-
-
-def _escalar(valor):
-    if isinstance(valor, datetime):
-        return valor.strftime("%d/%m/%Y %H:%M")
-    if isinstance(valor, bool):
-        return "Sim" if valor else "Não"
-    if isinstance(valor, (float, Decimal)):
-        return f"{valor:.2f}"
-    return str(valor)
-
-
-def formatar(valor, nivel=0):
-    """Transforma uma linha (dict/list) em linhas de texto indentadas."""
-    recuo = "  " * nivel
-    linhas = []
-    if isinstance(valor, Mapping):
-        for chave, item in sorted(valor.items(), key=lambda par: par[0] != "id"):  # id primeiro
-            if isinstance(item, (Mapping, list)):
-                linhas.append(f"{recuo}{chave}:" + ("" if item else " (vazio)"))
-                linhas += formatar(item, nivel + 1)
-            else:
-                linhas.append(f"{recuo}{chave}: {_escalar(item)}")
-    else:
-        for item in valor:
-            if isinstance(item, Mapping):
-                linhas.append(f"{recuo}-")
-                linhas += formatar(item, nivel + 1)
-            else:
-                linhas.append(f"{recuo}- {_escalar(item)}")
-    return linhas
-
-
-def mostrar(registro):
-    """Imprime um registro formatado, com linha separadora."""
+def mostrar(linha):
+    """Imprime uma linha do banco, um campo por vez."""
     print("-" * 40)
-    print("\n".join(formatar(registro)))
+    for campo, valor in linha.items():
+        if hasattr(valor, "items"):
+            print(f"{campo}:")
+            for chave, item in valor.items():
+                print(f"  {chave}: {item}")
+        else:
+            print(f"{campo}: {valor}")

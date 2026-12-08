@@ -2,12 +2,15 @@
 
 A sessão é uma chave `sessao:<token>` criada com expiração (SET ... EX).
 Quando o tempo acaba, o Redis apaga a chave sozinho e o login é pedido de novo.
+O token fica no arquivo `.sessao`: ao sair e voltar dentro do prazo, não pede
+login. O prazo conta a partir do login e não é renovado. Logout apaga os dois.
 Tentativas erradas de senha ficam em `tentativas:<email>`, também com EXPIRE.
 """
 import getpass
 import json
 import os
 import secrets
+from pathlib import Path
 
 import armazem
 from mymongo import carregar_env
@@ -15,6 +18,7 @@ from usuarios import verificar_senha
 
 MAX_TENTATIVAS = 5
 BLOQUEIO_SEGUNDOS = 60
+ARQUIVO_TOKEN = Path(__file__).with_name(".sessao")
 
 
 def duracao():
@@ -69,14 +73,21 @@ def dados(r, token):
     return json.loads(texto) if texto else None
 
 
-def renovar(r, token):
-    """Reinicia o tempo da sessão com EXPIRE."""
-    return bool(r.expire(f"sessao:{token}", duracao()))
+def token_salvo(r):
+    """Token do último login, se a sessão ainda existir no Redis; senão None."""
+    if not ARQUIVO_TOKEN.is_file():
+        return None
+    token = ARQUIVO_TOKEN.read_text(encoding="utf-8").strip()
+    if ativa(r, token):
+        return token
+    ARQUIVO_TOKEN.unlink(missing_ok=True)
+    return None
 
 
 def sair(r, token):
-    """Encerra a sessão apagando a chave."""
+    """Logout: apaga a sessão no Redis e o token guardado."""
     r.delete(f"sessao:{token}")
+    ARQUIVO_TOKEN.unlink(missing_ok=True)
 
 
 def entrar(db, r):
@@ -90,4 +101,5 @@ def entrar(db, r):
         token, mensagem = autenticar(db, r, email, senha)
         print(mensagem)
         if token:
+            ARQUIVO_TOKEN.write_text(token, encoding="utf-8")
             return token

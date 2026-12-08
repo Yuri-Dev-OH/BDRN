@@ -116,7 +116,7 @@ def plantar(db, qtd_usuarios=20, qtd_vendedores=10, qtd_produtos=30, qtd_compras
         favoritos = random.sample(produtos, random.randint(0, 4))
         if favoritos:
             db.usuarios.update_one({"_id": usuario["_id"]}, {"$set": {"favoritos": [
-                {"produto_id": p["_id"], "nome": p["nome"], "data_favoritado": agora_menos(90)} for p in favoritos]}})
+                {"produto_id": p["_id"], "nome": p["nome"], "preco": p["preco"], "data_favoritado": agora_menos(90)} for p in favoritos]}})
     compras = numerar(gerar_compras(usuarios, produtos, qtd_compras))
     db.compras.insert_many(compras)
     for nome, lista in [("usuarios", usuarios), ("vendedores", vendedores), ("produtos", produtos), ("compras", compras)]:

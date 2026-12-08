@@ -17,7 +17,7 @@ O IP precisa estar liberado no MongoDB Atlas. Usuários plantados: `usuarioN@exe
 
 | Coleção | Campos principais |
 |---|---|
-| `usuarios` | nome, email, telefone, cpf, senha (hash), enderecos[], favoritos[] (`produto_id`, `nome`, `data_favoritado`) |
+| `usuarios` | nome, email, telefone, cpf, senha (hash), enderecos[], favoritos[] (`produto_id`, `nome`, `preco`, `data_favoritado`) |
 | `vendedores` | usuario_id (extensão do usuário), nome_loja, documento, reputacao, total_vendas, ativo |
 | `produtos` | vendedor_id, nome, descricao, categoria, marca, condicao, preco, estoque, ativo |
 | `compras` | usuario_id, produto_id, vendedor_id, quantidade, preco_unitario, frete, valor_total, endereco_entrega, pagamento, status_compra, data_compra |

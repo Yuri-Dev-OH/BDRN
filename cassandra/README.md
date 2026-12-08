@@ -1,46 +1,39 @@
-# Mercado Livre no Cassandra (EX4)
+# EX4 - Mercado Livre no Cassandra (Astra DB)
 
-Baseado no EX2, no Astra DB (keyspace `mercadolivre`).
+No Cassandra a tabela nasce da consulta. Não há JOIN nem ID sequencial.
+
+| Consulta | Tabela | Partition key | Clustering key |
+|---|---|---|---|
+| Usuário pelo CPF | `usuarios_por_cpf` | cpf | - |
+| Vendedor pelo CNPJ | `vendedores_por_cnpj` | cnpj | - |
+| Produto pelo código | `produtos_por_codigo` | codigo | - |
+| Produtos da categoria, por preço | `produtos_por_categoria` | categoria | preco, codigo |
+| Compras do usuário, mais novas antes | `historico_compras` | cpf | id_compra (timeuuid) |
+
+- O produto fica em duas tabelas (denormalização). Se a segunda gravação falhar, ele não aparece na busca por categoria.
+- `IF NOT EXISTS` evita que o INSERT sobrescreva uma linha.
+- A compra não baixa o estoque.
+
+## Como rodar (PowerShell, dentro desta pasta)
 
 ```powershell
-python -m pip install -r requirements.txt
-copy .env.example .env     # ASTRA_SCB_PATH e ASTRA_DB_TOKEN
-python plantar.py          # 20 usuários, 10 vendedores, 30 produtos, 50 compras
-python menu.py
+py -m pip install -r requirements.txt
+py plantar.py
+py menu.py
 ```
 
-Exemplos após plantar: CPF `001.001.001-01`, CNPJ `00000000000001`, produto `1`, compra `1`.
+O `.env` precisa de `ASTRA_SCB_PATH` e `ASTRA_DB_TOKEN` (veja `.env.example`).
 
-## Pedido no EX4
+## Exigências do exercício
 
-| Item | Menu |
-|---|---|
-| a. Insert em Usuário, Vendedor, Produto, Compra | 1, 2, 3, 4 |
-| b. Update em Usuário | 5 |
-| c. Search em Produto | 6 |
-| d. Delete em Compra | 7 |
-| Extra: compras de um CPF | 8 |
+Insert: menu 1 a 4. Update de usuário: 5. Search de produto: 6. Delete de compra: 7.
 
-## Modelagem (uma tabela por consulta)
+## CQL para o console do Astra
 
-| Tabela | Chave |
-|---|---|
-| `usuarios` | `cpf` |
-| `vendedores` | `documento` |
-| `produtos` | `id` |
-| `compras` | `id` |
-| `compras_por_usuario` | `(cpf), data_compra DESC, id` |
-
-A compra é gravada e apagada nas duas tabelas com `BATCH`.
-
-## Limitações
-
-- ID numérico = maior + 1 (lê a tabela toda; só serve para pouco dado).
-- Só o CPF e o CNPJ são únicos; e-mail repetido não é bloqueado.
-- Sem favoritos e sem integridade referencial (o EX4 não pede).
-
-## Regras de entrada
-
-CPF com 11 dígitos e CNPJ com 14 (com ou sem pontuação), e-mail no formato `nome@site.com`,
-texto até 100 caracteres (descrição até 500), preço maior que zero e quantidade até o estoque
-(o estoque não é baixado na compra).
+```sql
+USE mercadolivre;
+DESCRIBE TABLES;
+SELECT * FROM usuarios_por_cpf WHERE cpf = '001.001.001-01';
+SELECT * FROM produtos_por_categoria WHERE categoria = 'casa' AND preco <= 2000;
+SELECT * FROM historico_compras WHERE cpf = '001.001.001-01';
+```

@@ -1,6 +1,6 @@
-"""Favoritos embutidos no usuário: `favoritos = [{"produto_id", "nome", "data_favoritado"}]`.
+"""Favoritos embutidos no usuário: `favoritos = [{"produto_id", "nome", "preco", "data_favoritado"}]`.
 
-O `nome` é uma cópia do produto; produtos.atualizar a mantém sincronizada."""
+`nome` e `preco` são cópias do produto; produtos.atualizar as mantém sincronizadas."""
 from datetime import datetime, timezone
 
 from comum import confirmar, converter_id, selecionar
@@ -14,7 +14,7 @@ def cadastrar(db):
     # O filtro com $ne torna a operação atômica: não duplica o favorito.
     resultado = db.usuarios.update_one(
         {"_id": usuario["_id"], "favoritos.produto_id": {"$ne": produto["_id"]}},
-        {"$push": {"favoritos": {"produto_id": produto["_id"], "nome": produto["nome"],
+        {"$push": {"favoritos": {"produto_id": produto["_id"], "nome": produto["nome"], "preco": produto["preco"],
                                  "data_favoritado": datetime.now(timezone.utc)}}},
     )
     print("Favorito cadastrado." if resultado.modified_count else "Produto já está nos favoritos.")
@@ -28,7 +28,7 @@ def consultar(db):
     if not favoritos:
         print("O usuário não tem favoritos.")
     for favorito in favoritos:
-        print(favorito["data_favoritado"].date(), "-", favorito["nome"], "-", favorito["produto_id"])
+        print(favorito["data_favoritado"].date(), "-", favorito["nome"], "- R$", f"{favorito['preco']:.2f}" if "preco" in favorito else "?", "-", favorito["produto_id"])
 
 
 def atualizar(db):
@@ -42,7 +42,7 @@ def atualizar(db):
         return
     resultado = db.usuarios.update_one(
         {"_id": usuario["_id"], "favoritos.produto_id": antigo},
-        {"$set": {"favoritos.$.produto_id": novo["_id"], "favoritos.$.nome": novo["nome"],
+        {"$set": {"favoritos.$.produto_id": novo["_id"], "favoritos.$.nome": novo["nome"], "favoritos.$.preco": novo["preco"],
                   "favoritos.$.data_favoritado": datetime.now(timezone.utc)}},
     )
     print("Favorito atualizado." if resultado.modified_count else "Favorito não encontrado.")

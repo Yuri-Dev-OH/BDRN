@@ -13,7 +13,7 @@ OPCOES = {
     "5": ("Usuário: atualizar", usuarios.atualizar),
     "6": ("Produto: buscar", produtos.consultar),
     "7": ("Compra: excluir", compras.apagar),
-    "8": ("Compra: listar por CPF", compras.por_usuario),
+    "8": ("Compra: listar por CPF", compras.listar),
 }
 
 

@@ -1,8 +1,14 @@
 """Conexão com o Astra DB (Cassandra) e criação das tabelas.
 
-Credenciais em variáveis de ambiente ou no .env: ASTRA_SCB_PATH e ASTRA_DB_TOKEN.
-No Cassandra cada tabela nasce de uma consulta; por isso `compras` (busca por id)
-e `compras_por_usuario` (busca por CPF) guardam a mesma compra.
+Regra do Cassandra: primeiro se define a consulta, depois a tabela. Não há JOIN,
+então os dados necessários em cada consulta são copiados para a própria tabela.
+
+    Consulta                              Tabela
+    usuário pelo CPF                      usuarios_por_cpf
+    vendedor pelo CNPJ                    vendedores_por_cnpj
+    produto pelo código                   produtos_por_codigo
+    produtos de uma categoria, por preço  produtos_por_categoria
+    compras de um CPF, mais novas antes   historico_compras
 """
 import logging
 import os
@@ -15,22 +21,26 @@ from cassandra.query import dict_factory
 
 KEYSPACE = "mercadolivre"
 TABELAS = {
-    "usuarios": """cpf text PRIMARY KEY, id int, nome text, email text, telefone text, senha text,
-                   enderecos list<frozen<map<text, text>>>""",
-    "vendedores": """documento text PRIMARY KEY, id int, usuario_id int, nome_loja text,
-                     tipo_documento text, reputacao double, total_vendas int, ativo boolean""",
-    "produtos": """id int PRIMARY KEY, vendedor_id int, nome text, descricao text, categoria text,
-                   marca text, condicao text, preco decimal, estoque int, ativo boolean""",
-    "compras": """id int PRIMARY KEY, cpf text, usuario_id int, produto_id int, vendedor_id int,
-                  quantidade int, preco_unitario decimal, frete decimal, valor_total decimal,
-                  endereco_entrega frozen<map<text, text>>, forma_pagamento text,
-                  status_pagamento text, status_compra text, data_compra timestamp""",
-    # Partition key = cpf; clustering key = data (mais novas primeiro) e id.
-    "compras_por_usuario": """cpf text, data_compra timestamp, id int, produto_id int, produto_nome text,
-                              quantidade int, valor_total decimal, status_compra text,
-                              PRIMARY KEY ((cpf), data_compra, id)""",
+    "usuarios_por_cpf": """
+        cpf text PRIMARY KEY, nome text, email text, telefone text,
+        enderecos map<text, text>""",
+    "vendedores_por_cnpj": """
+        cnpj text PRIMARY KEY, nome_loja text, cpf_dono text""",
+    "produtos_por_codigo": """
+        codigo text PRIMARY KEY, nome text, categoria text, preco decimal,
+        estoque int, cnpj text, nome_loja text""",
+    # (categoria) = partition key; preco e codigo = clustering keys (já gravados em ordem).
+    "produtos_por_categoria": """
+        categoria text, preco decimal, codigo text, nome text, estoque int, nome_loja text,
+        PRIMARY KEY ((categoria), preco, codigo)""",
+    # timeuuid: identificador único que já contém a data e a hora da compra.
+    "historico_compras": """
+        cpf text, id_compra timeuuid, codigo_produto text, nome_produto text, nome_loja text,
+        quantidade int, preco_unitario decimal, valor_total decimal, forma_pagamento text,
+        endereco_entrega text,
+        PRIMARY KEY ((cpf), id_compra)""",
 }
-ORDEM = {"compras_por_usuario": " WITH CLUSTERING ORDER BY (data_compra DESC, id ASC)"}
+OPCOES_TABELA = {"historico_compras": " WITH CLUSTERING ORDER BY (id_compra DESC)"}
 _preparados = {}
 
 
@@ -46,39 +56,42 @@ def carregar_env():
             os.environ.setdefault(chave.strip(), valor.strip().strip("\"'"))
 
 
-def executar(session, cql, parametros=()):
-    """Executa um CQL com prepared statement (evita injeção) e devolve as linhas."""
+def executar(session, cql, parametros=(), mostrar_cql=True):
+    """Executa um CQL com prepared statement (evita injeção).
+
+    Args:
+        session: sessão conectada ao keyspace.
+        cql: comando com "?" no lugar dos valores.
+        parametros: valores, na ordem dos "?".
+        mostrar_cql: imprime o comando na tela antes de executar.
+
+    Returns:
+        O ResultSet; cada linha é um dict.
+    """
+    if mostrar_cql:
+        print("CQL>", cql)
     if (session, cql) not in _preparados:
         _preparados[(session, cql)] = session.prepare(cql)
     return session.execute(_preparados[(session, cql)], parametros)
 
 
-def um(session, cql, parametros=()):
-    """Devolve a primeira linha (dict) ou None."""
-    return executar(session, cql, parametros).one()
-
-
-def proximo_id(session, tabela):
-    """Próximo ID (maior + 1). Lê a tabela inteira: serve só para o volume didático."""
-    linhas = executar(session, f"SELECT id FROM {tabela}")
-    return max((linha["id"] for linha in linhas), default=0) + 1
-
-
 def criar_tabelas(session):
+    """Cria as tabelas que ainda não existem."""
     for nome, colunas in TABELAS.items():
-        session.execute(f"CREATE TABLE IF NOT EXISTS {nome} ({colunas}){ORDEM.get(nome, '')}")
+        session.execute(f"CREATE TABLE IF NOT EXISTS {nome} ({colunas}){OPCOES_TABELA.get(nome, '')}")
 
 
 def conectar():
     """Conecta ao Astra e garante as tabelas.
 
     Returns:
-        Tupla (cluster, session); as linhas vêm como dict.
+        Tupla (cluster, session).
     """
     carregar_env()
     zip_path, token = os.environ.get("ASTRA_SCB_PATH"), os.environ.get("ASTRA_DB_TOKEN")
     if not zip_path or not token:
         raise SystemExit("Defina ASTRA_SCB_PATH e ASTRA_DB_TOKEN no .env (veja .env.example).")
+    zip_path = str(Path(__file__).parent / zip_path)  # aceita caminho relativo a esta pasta
     logging.getLogger("cassandra").setLevel(logging.ERROR)
     # O Astra exige LOCAL_QUORUM nas escritas.
     perfil = ExecutionProfile(consistency_level=ConsistencyLevel.LOCAL_QUORUM,

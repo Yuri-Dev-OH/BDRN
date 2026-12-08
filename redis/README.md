@@ -13,7 +13,8 @@ python menu.py
 ```
 
 Login de teste (após plantar): `usuario1@exemplo.com` / `123456`.
-A sessão dura 900 s (15 min) (`SESSAO_SEGUNDOS` no `.env`); `R` renova, `L` troca de usuário.
+A sessão dura 900 s (15 min) (`SESSAO_SEGUNDOS` no `.env`); não há renovação.
+`S` fecha o programa e mantém a sessão (ao voltar, entra direto); `L` encerra a sessão.
 
 ## Como conectar ao Redis Cloud
 
@@ -28,7 +29,7 @@ Se o seu database exigir TLS, adicione `REDIS_SSL=1`.
 | 1a. Retirar do Mongo e colocar no Redis | 6 > 1 (usuários e vendedores saem do Mongo) |
 | 1b. CRUD no Redis | 6 > 3 (usuários) e 6 > 4 (vendedores) |
 | 1c. Devolver ao Mongo | 6 > 2 |
-| 2. Autenticação com sessão e EXPIRE | `sessao.py`: `SET sessao:<token> ... EX 900`, `TTL`, `EXPIRE` |
+| 2. Autenticação com sessão e EXPIRE | `sessao.py`: `SET sessao:<token> ... EX 900`, `TTL` |
 
 ## Chaves no Redis
 

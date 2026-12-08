@@ -6,6 +6,7 @@ Modelo do grafo:
     (Usuario)-[:MORA_EM]->(Endereco)
     (Usuario)-[:TEM_LOJA]->(Vendedor)-[:VENDE]->(Produto)
     (Usuario)-[:FEZ]->(Compra)-[:DE]->(Produto)
+    (Compra)-[:VENDIDA_POR]->(Vendedor)
 """
 import logging
 import os

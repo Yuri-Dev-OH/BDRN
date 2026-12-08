@@ -8,6 +8,7 @@ Insere e consulta Usuário, Vendedor, Produto e Compra no Neo4j AuraDB.
 (Usuario)-[:MORA_EM]->(Endereco)
 (Usuario)-[:TEM_LOJA]->(Vendedor)-[:VENDE]->(Produto)
 (Usuario)-[:FEZ]->(Compra)-[:DE]->(Produto)
+(Compra)-[:VENDIDA_POR]->(Vendedor)
 ```
 
 ## Como rodar (dentro desta pasta)

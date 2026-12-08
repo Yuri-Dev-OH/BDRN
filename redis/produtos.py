@@ -38,12 +38,14 @@ def atualizar(db):
     if ativo in ("S", "N"):
         dados["ativo"] = ativo == "S"
     db.produtos.update_one({"_id": produto["_id"]}, {"$set": dados})
-    if "nome" in dados:  # mantém a cópia do nome nos favoritos
-        db.usuarios.update_many(
-            {"favoritos.produto_id": produto["_id"]},
-            {"$set": {"favoritos.$[f].nome": dados["nome"]}},
-            array_filters=[{"f.produto_id": produto["_id"]}],
-        )
+    copia = {"favoritos.$[f].preco": dados["preco"]}  # mantém as cópias nos favoritos
+    if "nome" in dados:
+        copia["favoritos.$[f].nome"] = dados["nome"]
+    db.usuarios.update_many(
+        {"favoritos.produto_id": produto["_id"]},
+        {"$set": copia},
+        array_filters=[{"f.produto_id": produto["_id"]}],
+    )
     print("Produto atualizado.")
 
 

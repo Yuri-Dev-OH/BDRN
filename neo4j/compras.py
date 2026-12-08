@@ -7,9 +7,9 @@ import usuarios
 
 
 def gravar(driver, cpf, produto_id, compra):
-    """Cria a compra ligada ao comprador e ao produto."""
-    executar(driver, "MATCH (u:Usuario {cpf: $cpf}), (p:Produto {id: $produto_id}) "
-                     "CREATE (u)-[:FEZ]->(c:Compra)-[:DE]->(p) SET c = $compra",
+    """Cria a compra ligada ao comprador, ao produto e ao vendedor."""
+    executar(driver, "MATCH (u:Usuario {cpf: $cpf}), (p:Produto {id: $produto_id})<-[:VENDE]-(v:Vendedor) "
+                     "CREATE (u)-[:FEZ]->(c:Compra)-[:DE]->(p) CREATE (c)-[:VENDIDA_POR]->(v) SET c = $compra",
              cpf=cpf, produto_id=produto_id, compra=compra)
 
 

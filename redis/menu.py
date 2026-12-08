@@ -107,7 +107,7 @@ def main():
     client, db = conectar()
     r = conectar_redis()
     try:
-        token = sessao.entrar(db, r)
+        token = sessao.token_salvo(r) or sessao.entrar(db, r)
         while token:
             if not sessao.ativa(r, token):
                 print("\nSessão expirada. Faça login novamente.")
@@ -123,7 +123,7 @@ def main():
             usuario = sessao.dados(r, token)
             print(f"\n[{usuario['nome']} | sessão expira em {sessao.restante(r, token)}s]")
             print("1 - Usuários\n2 - Vendedores\n3 - Produtos\n4 - Favoritos\n5 - Compras\n"
-                  "6 - Redis (transferir e CRUD)\nR - Renovar sessão\nL - Logout\nS - Sair")
+                  "6 - Redis (transferir e CRUD)\nL - Logout\nS - Sair")
             opcao = input("Opção: ").strip().upper()
             if not sessao.ativa(r, token):
                 continue  # expirou enquanto o menu esperava: volta ao login
@@ -131,15 +131,11 @@ def main():
                 submenu(db, MODULOS[opcao], ativa)
             elif opcao == "6":
                 menu_redis(db, r, ativa)
-            elif opcao == "R":
-                sessao.renovar(r, token)
-                print("Sessão renovada.")
             elif opcao == "L":
                 sessao.sair(r, token)
                 token = sessao.entrar(db, r)
             elif opcao == "S":
-                sessao.sair(r, token)
-                break
+                break  # a sessão continua até expirar
             else:
                 print("Opção inválida.")
     finally:

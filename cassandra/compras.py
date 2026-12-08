@@ -1,89 +1,77 @@
-"""Compra: Insert e Delete, gravada em duas tabelas (por id e por CPF do usuário)."""
-from datetime import datetime, timezone
+"""Compra: Insert, listagem e Delete (partition key = cpf, clustering key = id_compra)."""
+import time
+from datetime import timezone
 
-from cassandra.query import BatchStatement
+from cassandra.util import datetime_from_uuid1, uuid_from_time
 
-from comum import confirmar, converter_id, ler_obrigatorio, mostrar, numero
-from mycassandra import executar, proximo_id, um
+from comum import ler, mostrar, numero
+from mycassandra import executar
+import produtos
 import usuarios
 
-COLUNAS = ("id", "cpf", "usuario_id", "produto_id", "vendedor_id", "quantidade", "preco_unitario", "frete",
-           "valor_total", "endereco_entrega", "forma_pagamento", "status_pagamento", "status_compra", "data_compra")
-COLUNAS_USUARIO = ("cpf", "data_compra", "id", "produto_id", "produto_nome", "quantidade", "valor_total",
-                   "status_compra")
+COLUNAS = ("cpf", "id_compra", "codigo_produto", "nome_produto", "nome_loja", "quantidade", "preco_unitario",
+           "valor_total", "forma_pagamento", "endereco_entrega")
 
 
-def _insert(session, tabela, colunas):
-    return session.prepare(f"INSERT INTO {tabela} ({', '.join(colunas)}) VALUES ({', '.join('?' * len(colunas))})")
-
-
-def gravar(session, compra):
-    """Grava a compra nas duas tabelas em um BATCH (ou entram as duas, ou nenhuma)."""
-    lote = BatchStatement()
-    lote.add(_insert(session, "compras", COLUNAS), [compra[c] for c in COLUNAS])
-    lote.add(_insert(session, "compras_por_usuario", COLUNAS_USUARIO), [compra[c] for c in COLUNAS_USUARIO])
-    session.execute(lote)
+def gravar(session, compra, mostrar_cql=True):
+    """Grava a compra no histórico do usuário."""
+    cql = f"INSERT INTO historico_compras ({', '.join(COLUNAS)}) VALUES ({', '.join('?' * len(COLUNAS))})"
+    executar(session, cql, [compra[c] for c in COLUNAS], mostrar_cql)
 
 
 def cadastrar(session):
+    """Insere uma compra, copiando os dados do produto (não existe JOIN)."""
     usuario = usuarios.buscar(session)
     if usuario is None:
         return
-    if not usuario["enderecos"]:
-        print("Usuário sem endereço cadastrado.")
-        return
-    codigo_produto = converter_id(input("ID do produto: ").strip())
-    if codigo_produto is None:
-        return
-    produto = um(session, "SELECT * FROM produtos WHERE id = ?", (codigo_produto,))
+    produto = produtos.por_codigo(session, ler("codigo", "Código do produto"))
     if produto is None:
         print("Produto não encontrado.")
         return
     quantidade = numero("Quantidade", inteiro=True)
-    if quantidade == 0:
-        print("A quantidade deve ser maior que zero.")
-        return
     if quantidade > produto["estoque"]:
         print(f"Estoque insuficiente (disponível: {produto['estoque']}).")
         return
-    frete = numero("Frete")
-    forma = ler_obrigatorio("Forma de pagamento")
     compra = {
-        "id": proximo_id(session, "compras"), "cpf": usuario["cpf"], "usuario_id": usuario["id"],
-        "produto_id": produto["id"], "produto_nome": produto["nome"], "vendedor_id": produto["vendedor_id"],
-        "quantidade": quantidade, "preco_unitario": produto["preco"], "frete": frete,
-        "valor_total": quantidade * produto["preco"] + frete, "endereco_entrega": dict(usuario["enderecos"][0]),
-        "forma_pagamento": forma, "status_pagamento": "Pendente", "status_compra": "Em preparação",
-        "data_compra": datetime.now(timezone.utc),
+        "cpf": usuario["cpf"], "id_compra": uuid_from_time(time.time()),
+        "codigo_produto": produto["codigo"], "nome_produto": produto["nome"], "nome_loja": produto["nome_loja"],
+        "quantidade": quantidade, "preco_unitario": produto["preco"], "valor_total": quantidade * produto["preco"],
+        "forma_pagamento": ler("forma", "Forma de pagamento"),
+        "endereco_entrega": next(iter((usuario["enderecos"] or {}).values()), "não informado"),
     }
     gravar(session, compra)
-    print(f"Compra cadastrada. ID: {compra['id']}  Total: {compra['valor_total']:.2f}")
+    print(f"Compra cadastrada. Total: {compra['valor_total']}")
+
+
+def _listar(session):
+    """Pede o CPF, mostra as compras numeradas e devolve a lista."""
+    cpf = ler("cpf", "CPF do usuário")
+    linhas = list(executar(session, "SELECT * FROM historico_compras WHERE cpf = ? LIMIT 20", (cpf,)))
+    for posicao, linha in enumerate(linhas, 1):
+        data = datetime_from_uuid1(linha["id_compra"]).replace(tzinfo=timezone.utc).astimezone()
+        mostrar({"nº": posicao, "data": f"{data:%d/%m/%Y %H:%M}", **linha})
+    print("-" * 40 if linhas else "Nenhuma compra para esse CPF.")
+    return linhas
+
+
+def listar(session):
+    """Compras de um CPF, mais novas primeiro (ordem vem da clustering key)."""
+    _listar(session)
 
 
 def apagar(session):
-    codigo = converter_id(input("ID da compra: ").strip())
-    if codigo is None:
+    """Exclui uma compra informando a chave completa (cpf + id_compra)."""
+    linhas = _listar(session)
+    if not linhas:
         return
-    compra = um(session, "SELECT * FROM compras WHERE id = ?", (codigo,))
-    if compra is None:
-        print("Compra não encontrada.")
-        return
-    mostrar(compra)
-    if not confirmar("Confirmar exclusão?"):
+    escolha = numero("Nº da compra a excluir (Enter cancela)", inteiro=True, opcional=True)
+    if escolha is None or escolha > len(linhas):
         print("Exclusão cancelada.")
         return
-    lote = BatchStatement()
-    lote.add(session.prepare("DELETE FROM compras WHERE id = ?"), (codigo,))
-    lote.add(session.prepare("DELETE FROM compras_por_usuario WHERE cpf = ? AND data_compra = ? AND id = ?"),
-             (compra["cpf"], compra["data_compra"], codigo))
-    session.execute(lote)
-    print("Compra excluída das duas tabelas.")
-
-
-def por_usuario(session):
-    """Consulta que justifica a segunda tabela: compras de um CPF, mais novas primeiro."""
-    cpf = ler_obrigatorio("CPF do usuário")
-    linhas = list(executar(session, "SELECT * FROM compras_por_usuario WHERE cpf = ? LIMIT 20", (cpf,)))
-    for linha in linhas:
-        mostrar(linha)
-    print("-" * 40 if linhas else "Nenhuma compra para esse CPF.")
+    compra = linhas[escolha - 1]
+    if input("Confirmar exclusão? (S/N): ").strip().upper() != "S":
+        print("Exclusão cancelada.")
+        return
+    executar(session, "DELETE FROM historico_compras WHERE cpf = ? AND id_compra = ?",
+             (compra["cpf"], compra["id_compra"]))
+    print("Compra excluída.")
