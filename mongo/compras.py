@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 
 from mymongo import proximo_id
-from comum import excluir, ler_obrigatorio, listar, numero, selecionar
+from comum import excluir, ler_obrigatorio, ler_opcional, listar, numero, selecionar
 
 
 def cadastrar(db):
@@ -16,6 +16,9 @@ def cadastrar(db):
     quantidade = numero("Quantidade", inteiro=True)
     if quantidade == 0:
         print("A quantidade deve ser maior que zero.")
+        return
+    if quantidade > produto.get("estoque", 0):
+        print(f"Estoque insuficiente (disponível: {produto.get('estoque', 0)}).")
         return
     frete = numero("Frete")
     forma = ler_obrigatorio("Forma de pagamento")
@@ -47,10 +50,10 @@ def atualizar(db):
         return
     print("Enter mantém o valor atual.")
     dados = {}
-    status = input(f"Status da compra [{compra['status_compra']}]: ").strip()
+    status = ler_opcional("Status da compra", compra["status_compra"])
     if status:
         dados["status_compra"] = status
-    pagamento = input(f"Status do pagamento [{compra['pagamento']['status']}]: ").strip()
+    pagamento = ler_opcional("Status do pagamento", compra["pagamento"]["status"])
     if pagamento:
         dados["pagamento.status"] = pagamento
     frete = numero("Frete", atual=compra["frete"])

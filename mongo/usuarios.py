@@ -5,7 +5,7 @@ import os
 from pymongo.errors import DuplicateKeyError
 
 from mymongo import proximo_id
-from comum import confirmar, ler_obrigatorio, listar, selecionar
+from comum import confirmar, ler_obrigatorio, ler_opcional, listar, selecionar
 
 CAMPOS = ["nome", "email", "telefone", "cpf"]
 CAMPOS_ENDERECO = ["rua", "num", "bairro", "cidade", "estado", "cep"]
@@ -53,7 +53,7 @@ def atualizar(db):
     print("Enter mantém o valor atual.")
     dados = {}
     for campo in CAMPOS:
-        valor = input(f"{campo} [{usuario.get(campo, '')}]: ").strip()
+        valor = ler_opcional(campo, usuario.get(campo, ''))
         if valor:
             dados[campo] = valor
     senha = input("Nova senha (Enter mantém): ").strip()

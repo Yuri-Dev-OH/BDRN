@@ -1,6 +1,6 @@
 """CRUD da coleção `produtos`."""
 from mymongo import proximo_id
-from comum import excluir, ler_obrigatorio, listar, numero, selecionar
+from comum import excluir, ler_obrigatorio, ler_opcional, listar, numero, selecionar
 
 CAMPOS = ["nome", "descricao", "categoria", "marca", "condicao"]
 
@@ -12,7 +12,7 @@ def cadastrar(db):
     produto = {"_id": proximo_id(db, "produtos"), "vendedor_id": vendedor["_id"], "ativo": True}
     for campo in CAMPOS:
         produto[campo] = ler_obrigatorio(campo)
-    produto["preco"] = numero("Preço")
+    produto["preco"] = numero("Preço", positivo=True)
     produto["estoque"] = numero("Estoque", inteiro=True)
     resultado = db.produtos.insert_one(produto)
     print("Produto cadastrado. ID:", resultado.inserted_id)
@@ -29,10 +29,10 @@ def atualizar(db):
     print("Enter mantém o valor atual.")
     dados = {}
     for campo in CAMPOS:
-        valor = input(f"{campo} [{produto.get(campo, '')}]: ").strip()
+        valor = ler_opcional(campo, produto.get(campo, ''))
         if valor:
             dados[campo] = valor
-    dados["preco"] = numero("Preço", atual=produto.get("preco", 0))
+    dados["preco"] = numero("Preço", atual=produto.get("preco", 0), positivo=True)
     dados["estoque"] = numero("Estoque", inteiro=True, atual=produto.get("estoque", 0))
     ativo = input("Ativo? S/N (Enter mantém): ").strip().upper()
     if ativo in ("S", "N"):

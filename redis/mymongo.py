@@ -23,7 +23,9 @@ def criar_indices(db):
     db.usuarios.create_index("cpf", unique=True)
     db.usuarios.create_index("email", unique=True)
     db.vendedores.create_index("documento", unique=True)
-    db.vendedores.create_index("usuario_id", unique=True)
+    # Um usuário pode ter várias lojas: remove o índice único de versões anteriores.
+    if db.vendedores.index_information().get("usuario_id_1", {}).get("unique"):
+        db.vendedores.drop_index("usuario_id_1")
 
 
 def proximo_id(db, colecao):

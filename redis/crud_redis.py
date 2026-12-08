@@ -1,6 +1,6 @@
 """CRUD (menu) de usuários e vendedores enquanto estão no Redis (EX3 item 1b)."""
 import armazem
-from comum import confirmar, converter_id, ler_obrigatorio, mostrar
+from comum import confirmar, converter_id, ler_obrigatorio, ler_opcional, mostrar, validar
 from usuarios import CAMPOS as CAMPOS_USUARIO, ler_enderecos, proteger_senha
 from vendedores import CAMPOS as CAMPOS_VENDEDOR
 
@@ -22,6 +22,9 @@ def consultar(db, r, ent):
     _, rotulo, campo = ROTULOS[ent]
     texto = input(f"{rotulo} do registro (Enter lista os primeiros): ").strip()
     if texto:
+        texto = validar(rotulo, texto)
+        if texto is None:
+            return
         codigo = armazem.buscar_por(r, ent, campo, texto)
         registros = [armazem.obter(r, ent, codigo)] if codigo else []
     else:
@@ -51,7 +54,8 @@ def cadastrar(db, r, ent):
             print("Usuário não encontrado (nem no Mongo, nem no Redis).")
             return
         doc = {"_id": armazem.proximo_id(r, ent), "usuario_id": usuario["_id"],
-               "reputacao": 0, "total_vendas": 0, "ativo": True}
+               "reputacao": 0, "total_vendas": 0, "ativo": True,
+               "tipo_documento": "CNPJ"}
         doc.update({campo: ler_obrigatorio(campo) for campo in CAMPOS_VENDEDOR})
     try:
         armazem.criar(r, ent, doc)
@@ -72,7 +76,7 @@ def atualizar(db, r, ent):
     print("Enter mantém o valor atual.")
     dados = {}
     for campo in (CAMPOS_USUARIO if ent == "usuario" else CAMPOS_VENDEDOR):
-        valor = input(f"{campo} [{registro.get(campo, '')}]: ").strip()
+        valor = ler_opcional(campo, registro.get(campo, ''))
         if valor:
             dados[campo] = valor
     if ent == "usuario":

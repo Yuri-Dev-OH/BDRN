@@ -2,22 +2,23 @@
 from pymongo.errors import DuplicateKeyError
 
 from mymongo import proximo_id
-from comum import confirmar, excluir, ler_obrigatorio, listar, selecionar
+from comum import confirmar, excluir, ler_obrigatorio, ler_opcional, listar, selecionar
 
-CAMPOS = ["nome_loja", "documento", "tipo_documento"]
+CAMPOS = ["nome_loja", "documento"]
 
 
 def cadastrar(db):
     usuario = selecionar(db.usuarios, "usuário que será vendedor")
     if usuario is None:
         return
-    vendedor = {"_id": proximo_id(db, "vendedores"), "usuario_id": usuario["_id"], "reputacao": 0, "total_vendas": 0, "ativo": True}
+    vendedor = {"_id": proximo_id(db, "vendedores"), "usuario_id": usuario["_id"], "reputacao": 0, "total_vendas": 0, "ativo": True,
+                "tipo_documento": "CNPJ"}
     for campo in CAMPOS:
         vendedor[campo] = ler_obrigatorio(campo)
     try:
         resultado = db.vendedores.insert_one(vendedor)
     except DuplicateKeyError:
-        print("Esse usuário já é vendedor ou o documento já está cadastrado.")
+        print("CNPJ já cadastrado.")
         return
     print("Vendedor cadastrado. ID:", resultado.inserted_id)
 
@@ -33,7 +34,7 @@ def atualizar(db):
     print("Enter mantém o valor atual.")
     dados = {}
     for campo in CAMPOS:
-        valor = input(f"{campo} [{vendedor.get(campo, '')}]: ").strip()
+        valor = ler_opcional(campo, vendedor.get(campo, ''))
         if valor:
             dados[campo] = valor
     ativo = input("Ativo? S/N (Enter mantém): ").strip().upper()

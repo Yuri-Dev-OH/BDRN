@@ -32,7 +32,13 @@ sequencial (1, 2, 3...), gerado a partir da coleção `contadores`. Na atualiza�
 ## Segurança e integridade
 
 - Senhas com PBKDF2-SHA256 e salt; nunca aparecem nas consultas.
-- Índices únicos no banco: `cpf`, `email`, `documento` e `usuario_id` do vendedor.
+- Índices únicos no banco: `cpf`, `email`, `documento` (um usuário pode ter várias lojas).
 - Não exclui usuário, vendedor ou produto com vínculos (compras, produtos, favoritos).
 - Preço da compra é copiado do produto; alterar o produto depois não muda a compra.
 - Não baixa estoque, não processa pagamento e não atualiza reputação (é um CRUD de registros).
+
+## Regras de entrada
+
+CPF com 11 dígitos e CNPJ com 14 (com ou sem pontuação), e-mail no formato `nome@site.com`,
+texto até 100 caracteres (descrição até 500), preço maior que zero e quantidade até o estoque
+(o estoque não é baixado na compra).

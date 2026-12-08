@@ -47,3 +47,10 @@ Se o seu database exigir TLS, adicione `REDIS_SSL=1`.
   procura o usuário nos dois bancos; o login também).
 - Ao devolver, o registro que conflitar (ID, CPF, e-mail ou documento já no Mongo) fica no Redis.
 - O restante (modelo, IDs numéricos, favoritos embutidos) é o mesmo do EX2.
+- Um usuário pode ter várias lojas.
+
+## Regras de entrada
+
+CPF com 11 dígitos e CNPJ com 14 (com ou sem pontuação), e-mail no formato `nome@site.com`,
+texto até 100 caracteres (descrição até 500), preço maior que zero e quantidade até o estoque
+(o estoque não é baixado na compra).
