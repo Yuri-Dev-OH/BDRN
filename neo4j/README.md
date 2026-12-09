@@ -6,10 +6,19 @@ Insere e consulta Usuário, Vendedor, Produto e Compra no Neo4j AuraDB.
 
 ```
 (Usuario)-[:MORA_EM]->(Endereco)
-(Usuario)-[:TEM_LOJA]->(Vendedor)-[:VENDE]->(Produto)
+(Vendedor)-[:MORA_EM]->(Endereco)
+(Vendedor)-[:VENDE]->(Produto)
 (Usuario)-[:FEZ]->(Compra)-[:DE]->(Produto)
+(Vendedor)-[:FEZ]->(Compra)
 (Compra)-[:VENDIDA_POR]->(Vendedor)
+(Usuario)-[:FAVORITOU]->(Produto)
 ```
+
+## Favoritos
+
+O favorito é a seta `FAVORITOU` (guarda a data). Menu 9, 10 e 11.
+
+Ver no Query: `MATCH (u:Usuario)-[f:FAVORITOU]->(p:Produto) RETURN u, f, p`
 
 ## Como rodar (dentro desta pasta)
 

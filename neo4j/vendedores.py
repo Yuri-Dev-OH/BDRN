@@ -1,40 +1,41 @@
-"""Vendedor: inserir e consultar (pelo CNPJ)."""
+"""Vendedor: inserir e consultar (pelo CNPJ). Cadastro próprio, sem ligação com usuário."""
 from comum import ler_obrigatorio, mostrar
 from meuneo4j import executar, proximo_id, um
-import usuarios
+from usuarios import ler_enderecos
 
 
-def gravar(driver, cpf, vendedor):
-    """Cria o vendedor ligado ao usuário dono."""
-    executar(driver, "MATCH (u:Usuario {cpf: $cpf}) CREATE (u)-[:TEM_LOJA]->(v:Vendedor) SET v = $vendedor",
-             cpf=cpf, vendedor=vendedor)
+def gravar(driver, vendedor, enderecos):
+    """Cria o nó do vendedor e um nó para cada endereço."""
+    executar(driver, "CREATE (v:Vendedor) SET v = $vendedor WITH v UNWIND $enderecos AS e "
+                     "CREATE (v)-[:MORA_EM]->(n:Endereco) SET n = e",
+             vendedor=vendedor, enderecos=enderecos)
 
 
 def cadastrar(driver):
-    """Insere um vendedor para um usuário existente (que pode ter várias lojas)."""
-    usuario = usuarios.buscar(driver)
-    if usuario is None:
-        return
+    """Insere um vendedor novo."""
     documento = ler_obrigatorio("CNPJ")
     if um(driver, "MATCH (v:Vendedor {documento: $documento}) RETURN v.id AS id", documento=documento):
         print("CNPJ já cadastrado.")
         return
     nome_loja = ler_obrigatorio("nome_loja")
+    enderecos = ler_enderecos()
     codigo = proximo_id(driver, "Vendedor")
-    gravar(driver, usuario["cpf"], {"id": codigo, "documento": documento, "nome_loja": nome_loja,
-                                    "tipo_documento": "CNPJ", "reputacao": 0.0, "total_vendas": 0,
-                                    "ativo": True})
+    gravar(driver, {"id": codigo, "documento": documento, "nome_loja": nome_loja, "tipo_documento": "CNPJ",
+                    "reputacao": 0.0, "total_vendas": 0, "ativo": True}, enderecos)
     print(f"Vendedor cadastrado. ID: {codigo}")
 
 
 def consultar(driver):
-    """Mostra o vendedor, o dono e os produtos que vende."""
-    linha = um(driver, "MATCH (u:Usuario)-[:TEM_LOJA]->(v:Vendedor {documento: $documento}) "
-                       "OPTIONAL MATCH (v)-[:VENDE]->(p) WITH u, v, p ORDER BY p.id "
-                       "RETURN properties(v) AS v, u.nome AS dono, collect(p.nome) AS produtos",
-               documento=ler_obrigatorio("CNPJ"))
+    """Mostra o vendedor, os endereços e os produtos que vende."""
+    documento = ler_obrigatorio("CNPJ")
+    linha = um(driver, "MATCH (v:Vendedor {documento: $documento}) "
+                       "OPTIONAL MATCH (v)-[:VENDE]->(p) WITH v, p ORDER BY p.id "
+                       "RETURN properties(v) AS v, collect(p.nome) AS produtos", documento=documento)
     if linha is None:
         print("Vendedor não encontrado.")
         return
-    mostrar({**linha["v"], "dono": linha["dono"], "produtos": linha["produtos"]})
+    enderecos = [item["e"] for item in executar(
+        driver, "MATCH (:Vendedor {documento: $documento})-[:MORA_EM]->(e) RETURN properties(e) AS e",
+        documento=documento)]
+    mostrar({**linha["v"], "enderecos": enderecos, "produtos": linha["produtos"]})
     print("-" * 40)

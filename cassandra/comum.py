@@ -83,6 +83,8 @@ def mostrar(linha):
         if hasattr(valor, "items"):
             print(f"{campo}:")
             for chave, item in valor.items():
+                if hasattr(item, "_asdict"):  # tipo do usuário (ex.: favorito)
+                    item = f"{item.nome} - R$ {item.preco}"
                 print(f"  {chave}: {item}")
         else:
             print(f"{campo}: {valor}")

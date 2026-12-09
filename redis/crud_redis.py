@@ -48,25 +48,16 @@ def cadastrar(db, r, ent):
         doc["enderecos"] = ler_enderecos()
         doc["favoritos"] = []
     else:
-        codigo_usuario = converter_id(input("ID do usuário que será vendedor: ").strip())
-        usuario = _achar_usuario(db, r, codigo_usuario) if codigo_usuario else None
-        if usuario is None:
-            print("Usuário não encontrado (nem no Mongo, nem no Redis).")
-            return
-        doc = {"_id": armazem.proximo_id(r, ent), "usuario_id": usuario["_id"],
-               "reputacao": 0, "total_vendas": 0, "ativo": True,
+        doc = {"_id": armazem.proximo_id(r, ent), "reputacao": 0, "total_vendas": 0, "ativo": True,
                "tipo_documento": "CNPJ"}
         doc.update({campo: ler_obrigatorio(campo) for campo in CAMPOS_VENDEDOR})
+        doc["enderecos"] = ler_enderecos()
     try:
         armazem.criar(r, ent, doc)
     except armazem.Duplicado as erro:
         print(f"Já existe registro com esse valor de '{erro}'.")
         return
     print("Cadastrado no Redis. ID:", doc["_id"])
-
-
-def _achar_usuario(db, r, codigo):
-    return armazem.obter(r, "usuario", codigo) or db.usuarios.find_one({"_id": codigo})
 
 
 def atualizar(db, r, ent):
@@ -89,6 +80,8 @@ def atualizar(db, r, ent):
         ativo = input("Ativo? S/N (Enter mantém): ").strip().upper()
         if ativo in ("S", "N"):
             dados["ativo"] = ativo == "S"
+        if confirmar("Substituir os endereços?"):
+            dados["enderecos"] = ler_enderecos()
     if not dados:
         print("Nenhuma alteração feita.")
         return
@@ -104,8 +97,11 @@ def apagar(db, r, ent):
     registro = _selecionar(r, ent)
     if registro is None:
         return
-    if confirmar(f"Excluir {ROTULOS[ent][0]} {registro['_id']} do Redis?"):
+    aviso = " e os produtos dele" if ent == "vendedor" else ""
+    if confirmar(f"Excluir {ROTULOS[ent][0]} {registro['_id']} do Redis{aviso}?"):
         armazem.apagar(r, ent, registro["_id"])
+        if ent == "vendedor":  # os produtos ficam no Mongo; compras e favoritos continuam
+            db.produtos.delete_many({"vendedor_id": registro["_id"]})
         print("Excluído do Redis.")
     else:
         print("Exclusão cancelada.")

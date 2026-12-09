@@ -54,11 +54,18 @@ def gerar_usuarios(qtd, senha):
     return usuarios
 
 
-def gerar_vendedores(ids_usuarios, qtd):
-    return [{"usuario_id": uid, "nome_loja": f"Loja {random.choice(SOBRENOMES)} {i + 1}",
+def gerar_endereco():
+    cidade, estado = random.choice(CIDADES)
+    return {"rua": f"Rua {random.choice(SOBRENOMES)}", "num": str(random.randint(1, 999)), "bairro": "Centro",
+            "cidade": cidade, "estado": estado, "cep": f"{random.randint(10000, 99999)}-{random.randint(100, 999)}"}
+
+
+def gerar_vendedores(qtd):
+    return [{"nome_loja": f"Loja {random.choice(SOBRENOMES)} {i + 1}",
              "documento": f"{random.randint(10**10, 10**11 - 1)}{i:03d}", "tipo_documento": "CNPJ",
+             "enderecos": [gerar_endereco()],
              "reputacao": round(random.uniform(3, 5), 1), "total_vendas": 0, "ativo": True}
-            for i, uid in enumerate(random.sample(ids_usuarios, qtd))]
+            for i in range(qtd)]
 
 
 def gerar_produtos(ids_vendedores, qtd):
@@ -76,16 +83,20 @@ def gerar_produtos(ids_vendedores, qtd):
     return produtos
 
 
-def gerar_compras(usuarios, produtos, qtd):
+def gerar_compras(usuarios, vendedores, produtos, qtd):
+    compradores = [("usuario", u) for u in usuarios] + [("vendedor", v) for v in vendedores]
     compras = []
     for _ in range(qtd):
-        usuario, produto = random.choice(usuarios), random.choice(produtos)
+        tipo, comprador = random.choice(compradores)
+        # Vendedor não compra o próprio produto.
+        produto = random.choice([p for p in produtos
+                                 if tipo != "vendedor" or p["vendedor_id"] != comprador["_id"]])
         quantidade, frete = random.randint(1, 4), round(random.uniform(0, 60), 2)
         compras.append({
-            "usuario_id": usuario["_id"], "produto_id": produto["_id"], "vendedor_id": produto["vendedor_id"],
+            "comprador_tipo": tipo, "comprador_id": comprador["_id"], "produto_id": produto["_id"], "vendedor_id": produto["vendedor_id"],
             "quantidade": quantidade, "preco_unitario": produto["preco"], "frete": frete,
             "valor_total": round(quantidade * produto["preco"] + frete, 2),
-            "endereco_entrega": usuario["enderecos"][0],
+            "endereco_entrega": comprador["enderecos"][0],
             "pagamento": {"forma": random.choice(FORMAS), "status": random.choice(STATUS_PAGAMENTO)},
             "status_compra": random.choice(STATUS), "data_compra": agora_menos(180),
         })
@@ -108,7 +119,7 @@ def plantar(db, qtd_usuarios=20, qtd_vendedores=10, qtd_produtos=30, qtd_compras
     senha = proteger_senha("123456")  # um hash só: PBKDF2 é lento de propósito
     usuarios = numerar(gerar_usuarios(qtd_usuarios, senha))
     db.usuarios.insert_many(usuarios)
-    vendedores = numerar(gerar_vendedores([u["_id"] for u in usuarios], qtd_vendedores))
+    vendedores = numerar(gerar_vendedores(qtd_vendedores))
     db.vendedores.insert_many(vendedores)
     produtos = numerar(gerar_produtos([v["_id"] for v in vendedores], qtd_produtos))
     db.produtos.insert_many(produtos)
@@ -117,7 +128,7 @@ def plantar(db, qtd_usuarios=20, qtd_vendedores=10, qtd_produtos=30, qtd_compras
         if favoritos:
             db.usuarios.update_one({"_id": usuario["_id"]}, {"$set": {"favoritos": [
                 {"produto_id": p["_id"], "nome": p["nome"], "preco": p["preco"], "data_favoritado": agora_menos(90)} for p in favoritos]}})
-    compras = numerar(gerar_compras(usuarios, produtos, qtd_compras))
+    compras = numerar(gerar_compras(usuarios, vendedores, produtos, qtd_compras))
     db.compras.insert_many(compras)
     for nome, lista in [("usuarios", usuarios), ("vendedores", vendedores), ("produtos", produtos), ("compras", compras)]:
         db.contadores.insert_one({"_id": nome, "seq": len(lista)})  # próximo cadastro continua a sequência
@@ -125,8 +136,8 @@ def plantar(db, qtd_usuarios=20, qtd_vendedores=10, qtd_produtos=30, qtd_compras
 
 def main():
     numeros = [int(a) for a in sys.argv[1:5]]
-    if len(numeros) not in (0, 4) or (numeros and numeros[1] > numeros[0]):
-        raise SystemExit("Uso: python plantar.py [usuarios vendedores produtos compras] (vendedores <= usuarios)")
+    if len(numeros) not in (0, 4):
+        raise SystemExit("Uso: python plantar.py [usuarios vendedores produtos compras]")
     client, db = conectar(indices=False)
     try:
         if not confirmar(f"APAGAR todos os dados de '{db.name}' e plantar dados novos?"):

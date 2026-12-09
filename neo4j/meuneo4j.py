@@ -4,9 +4,12 @@ Credenciais em variáveis de ambiente ou no .env: NEO4J_URI, NEO4J_USERNAME e NE
 
 Modelo do grafo:
     (Usuario)-[:MORA_EM]->(Endereco)
-    (Usuario)-[:TEM_LOJA]->(Vendedor)-[:VENDE]->(Produto)
+    (Vendedor)-[:MORA_EM]->(Endereco)
+    (Vendedor)-[:VENDE]->(Produto)
     (Usuario)-[:FEZ]->(Compra)-[:DE]->(Produto)
+    (Vendedor)-[:FEZ]->(Compra)
     (Compra)-[:VENDIDA_POR]->(Vendedor)
+    (Usuario)-[:FAVORITOU]->(Produto)
 """
 import logging
 import os

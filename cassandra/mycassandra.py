@@ -8,7 +8,7 @@ então os dados necessários em cada consulta são copiados para a própria tabe
     vendedor pelo CNPJ                    vendedores_por_cnpj
     produto pelo código                   produtos_por_codigo
     produtos de uma categoria, por preço  produtos_por_categoria
-    compras de um CPF, mais novas antes   historico_compras
+    compras de um CPF ou CNPJ             historico_compras
 """
 import logging
 import os
@@ -23,9 +23,9 @@ KEYSPACE = "mercadolivre"
 TABELAS = {
     "usuarios_por_cpf": """
         cpf text PRIMARY KEY, nome text, email text, telefone text,
-        enderecos map<text, text>""",
+        enderecos map<text, text>, favoritos map<text, frozen<favorito>>""",
     "vendedores_por_cnpj": """
-        cnpj text PRIMARY KEY, nome_loja text, cpf_dono text""",
+        cnpj text PRIMARY KEY, nome_loja text, endereco text""",
     "produtos_por_codigo": """
         codigo text PRIMARY KEY, nome text, categoria text, preco decimal,
         estoque int, cnpj text, nome_loja text""",
@@ -35,10 +35,10 @@ TABELAS = {
         PRIMARY KEY ((categoria), preco, codigo)""",
     # timeuuid: identificador único que já contém a data e a hora da compra.
     "historico_compras": """
-        cpf text, id_compra timeuuid, codigo_produto text, nome_produto text, nome_loja text,
+        documento text, id_compra timeuuid, codigo_produto text, nome_produto text, nome_loja text,
         quantidade int, preco_unitario decimal, valor_total decimal, forma_pagamento text,
         endereco_entrega text,
-        PRIMARY KEY ((cpf), id_compra)""",
+        PRIMARY KEY ((documento), id_compra)""",
 }
 OPCOES_TABELA = {"historico_compras": " WITH CLUSTERING ORDER BY (id_compra DESC)"}
 _preparados = {}
@@ -76,7 +76,8 @@ def executar(session, cql, parametros=(), mostrar_cql=True):
 
 
 def criar_tabelas(session):
-    """Cria as tabelas que ainda não existem."""
+    """Cria o tipo `favorito` e as tabelas que ainda não existem."""
+    session.execute("CREATE TYPE IF NOT EXISTS favorito (nome text, preco decimal, data timestamp)")
     for nome, colunas in TABELAS.items():
         session.execute(f"CREATE TABLE IF NOT EXISTS {nome} ({colunas}){OPCOES_TABELA.get(nome, '')}")
 

@@ -53,7 +53,5 @@ def apagar(db):
     produto = selecionar(db.produtos, "produto")
     if produto is None:
         return
-    if db.usuarios.find_one({"favoritos.produto_id": produto["_id"]}) or db.compras.find_one({"produto_id": produto["_id"]}):
-        print("Produto ligado a favoritos ou compras. Remova esses vínculos primeiro.")
-        return
+    # Compras e favoritos continuam: eles guardam o ID (e os favoritos, nome e preço).
     excluir(db.produtos, produto)

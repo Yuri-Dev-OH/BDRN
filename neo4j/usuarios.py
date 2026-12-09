@@ -57,14 +57,11 @@ def cadastrar(driver):
 
 
 def consultar(driver):
-    """Mostra o usuário com endereços e lojas (segue as relações)."""
+    """Mostra o usuário com os endereços (segue as relações)."""
     usuario = buscar(driver)
     if usuario is None:
         return
     usuario["enderecos"] = [linha["e"] for linha in executar(
         driver, "MATCH (:Usuario {cpf: $cpf})-[:MORA_EM]->(e) RETURN properties(e) AS e", cpf=usuario["cpf"])]
-    usuario["lojas"] = [linha["loja"] for linha in executar(
-        driver, "MATCH (:Usuario {cpf: $cpf})-[:TEM_LOJA]->(v) RETURN v.nome_loja AS loja ORDER BY v.id",
-        cpf=usuario["cpf"])]
     mostrar(usuario)
     print("-" * 40)

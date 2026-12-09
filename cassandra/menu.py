@@ -1,5 +1,6 @@
 """Menu do EX4 (Cassandra): só as operações pedidas no exercício."""
 import compras
+import favoritos
 import produtos
 import usuarios
 import vendedores
@@ -13,7 +14,10 @@ OPCOES = {
     "5": ("Usuário: atualizar", usuarios.atualizar),
     "6": ("Produto: buscar", produtos.consultar),
     "7": ("Compra: excluir", compras.apagar),
-    "8": ("Compra: listar por CPF", compras.listar),
+    "8": ("Compra: listar por CPF/CNPJ", compras.listar),
+    "9": ("Favorito: inserir", favoritos.cadastrar),
+    "10": ("Favorito: listar", favoritos.consultar),
+    "11": ("Favorito: excluir", favoritos.apagar),
 }
 
 

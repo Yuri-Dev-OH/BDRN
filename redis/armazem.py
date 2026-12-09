@@ -20,7 +20,7 @@ ENTIDADES = {
     "vendedor": {
         "colecao": "vendedores",
         "indices": ["documento"],
-        "tipos": {"_id": "int", "usuario_id": "int", "reputacao": "float", "total_vendas": "int", "ativo": "bool"},
+        "tipos": {"_id": "int", "enderecos": "json", "reputacao": "float", "total_vendas": "int", "ativo": "bool"},
     },
 }
 

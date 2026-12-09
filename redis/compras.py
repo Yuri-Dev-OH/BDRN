@@ -1,17 +1,38 @@
-"""CRUD da coleção `compras` (1 produto por compra)."""
+"""CRUD da coleção `compras` (1 produto por compra; compra usuário ou vendedor)."""
 from datetime import datetime, timezone
 
 from mymongo import proximo_id
 from comum import excluir, ler_obrigatorio, ler_opcional, listar, numero, selecionar
 
 
+def buscar_comprador(db):
+    """Pede o tipo de comprador e o ID dele.
+
+    Returns:
+        Tupla (tipo, documento do banco), ou (None, None) se não achar.
+    """
+    opcao = input("Comprador: 1-Usuário 2-Vendedor: ").strip()
+    if opcao == "1":
+        tipo, colecao = "usuario", db.usuarios
+    elif opcao == "2":
+        tipo, colecao = "vendedor", db.vendedores
+    else:
+        print("Opção inválida.")
+        return None, None
+    comprador = selecionar(colecao, tipo)
+    return (tipo, comprador) if comprador else (None, None)
+
+
 def cadastrar(db):
-    usuario = selecionar(db.usuarios, "usuário")
-    produto = selecionar(db.produtos, "produto") if usuario else None
+    tipo, comprador = buscar_comprador(db)
+    produto = selecionar(db.produtos, "produto") if comprador else None
     if produto is None:
         return
-    if not usuario.get("enderecos"):
-        print("Usuário sem endereço cadastrado.")
+    if tipo == "vendedor" and produto["vendedor_id"] == comprador["_id"]:
+        print("O vendedor não pode comprar o próprio produto.")
+        return
+    if not comprador.get("enderecos"):
+        print("Comprador sem endereço cadastrado.")
         return
     quantidade = numero("Quantidade", inteiro=True)
     if quantidade == 0:
@@ -24,14 +45,15 @@ def cadastrar(db):
     forma = ler_obrigatorio("Forma de pagamento")
     compra = {
         "_id": proximo_id(db, "compras"),
-        "usuario_id": usuario["_id"],
+        "comprador_tipo": tipo,
+        "comprador_id": comprador["_id"],
         "produto_id": produto["_id"],
         "vendedor_id": produto["vendedor_id"],
         "quantidade": quantidade,
         "preco_unitario": produto["preco"],  # congelado: mudar o produto não altera a compra
         "frete": frete,
         "valor_total": round(quantidade * produto["preco"] + frete, 2),
-        "endereco_entrega": usuario["enderecos"][0],
+        "endereco_entrega": comprador["enderecos"][0],
         "pagamento": {"forma": forma, "status": "Pendente"},
         "status_compra": "Em preparação",
         "data_compra": datetime.now(timezone.utc),

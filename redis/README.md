@@ -44,14 +44,19 @@ Se o seu database exigir TLS, adicione `REDIS_SSL=1`.
 
 ## Observações
 
-- Enquanto usuários/vendedores estão no Redis, o Mongo não os enxerga (cadastrar compra e vendedor
-  procura o usuário nos dois bancos; o login também).
+- Enquanto usuários/vendedores estão no Redis, o Mongo não os enxerga (devolva antes de registrar compra);
+  o login procura nos dois bancos.
 - Ao devolver, o registro que conflitar (ID, CPF, e-mail ou documento já no Mongo) fica no Redis.
 - O restante (modelo, IDs numéricos, favoritos embutidos) é o mesmo do EX2.
-- Um usuário pode ter várias lojas.
+- Usuário e vendedor são independentes. Os dois compram (tipo + ID); só vendedor vende.
 
 ## Regras de entrada
 
 CPF com 11 dígitos e CNPJ com 14 (com ou sem pontuação), e-mail no formato `nome@site.com`,
 texto até 100 caracteres (descrição até 500), preço maior que zero e quantidade até o estoque
 (o estoque não é baixado na compra).
+
+## Exclusões
+
+- Excluir usuário apaga só ele (as compras ficam). Excluir vendedor apaga os produtos dele.
+  Compras nunca são apagadas junto, e produto excluído continua nos favoritos.

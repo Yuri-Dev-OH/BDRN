@@ -1,20 +1,19 @@
-"""CRUD da coleção `vendedores` (extensão de um usuário via `usuario_id`)."""
+"""CRUD da coleção `vendedores` (cadastro próprio, sem ligação com usuário)."""
 from pymongo.errors import DuplicateKeyError
 
 from mymongo import proximo_id
-from comum import confirmar, excluir, ler_obrigatorio, ler_opcional, listar, selecionar
+from comum import confirmar, ler_obrigatorio, ler_opcional, listar, selecionar
+from usuarios import ler_enderecos
 
 CAMPOS = ["nome_loja", "documento"]
 
 
 def cadastrar(db):
-    usuario = selecionar(db.usuarios, "usuário que será vendedor")
-    if usuario is None:
-        return
-    vendedor = {"_id": proximo_id(db, "vendedores"), "usuario_id": usuario["_id"], "reputacao": 0, "total_vendas": 0, "ativo": True,
+    vendedor = {"_id": proximo_id(db, "vendedores"), "reputacao": 0, "total_vendas": 0, "ativo": True,
                 "tipo_documento": "CNPJ"}
     for campo in CAMPOS:
         vendedor[campo] = ler_obrigatorio(campo)
+    vendedor["enderecos"] = ler_enderecos()
     try:
         resultado = db.vendedores.insert_one(vendedor)
     except DuplicateKeyError:
@@ -40,6 +39,8 @@ def atualizar(db):
     ativo = input("Ativo? S/N (Enter mantém): ").strip().upper()
     if ativo in ("S", "N"):
         dados["ativo"] = ativo == "S"
+    if confirmar("Substituir os endereços?"):
+        dados["enderecos"] = ler_enderecos()
     if not dados:
         print("Nenhuma alteração feita.")
         return
@@ -55,7 +56,11 @@ def apagar(db):
     vendedor = selecionar(db.vendedores, "vendedor")
     if vendedor is None:
         return
-    if db.produtos.find_one({"vendedor_id": vendedor["_id"]}) or db.compras.find_one({"vendedor_id": vendedor["_id"]}):
-        print("Vendedor ligado a produtos ou compras. Remova esses vínculos primeiro.")
+    total = db.produtos.count_documents({"vendedor_id": vendedor["_id"]})
+    if not confirmar(f"Excluir o vendedor e os {total} produtos dele?"):
+        print("Exclusão cancelada.")
         return
-    excluir(db.vendedores, vendedor)
+    # Compras e favoritos não são apagados.
+    db.produtos.delete_many({"vendedor_id": vendedor["_id"]})
+    db.vendedores.delete_one({"_id": vendedor["_id"]})
+    print("Vendedor e produtos excluídos.")

@@ -1,4 +1,4 @@
-﻿# CRUD Mercado Livre (MongoDB)
+# CRUD Mercado Livre (MongoDB)
 
 CRUD em Python (pymongo) com menu de terminal. Banco `db_mercado_livre`.
 
@@ -18,11 +18,14 @@ O IP precisa estar liberado no MongoDB Atlas. Usuários plantados: `usuarioN@exe
 | Coleção | Campos principais |
 |---|---|
 | `usuarios` | nome, email, telefone, cpf, senha (hash), enderecos[], favoritos[] (`produto_id`, `nome`, `preco`, `data_favoritado`) |
-| `vendedores` | usuario_id (extensão do usuário), nome_loja, documento, reputacao, total_vendas, ativo |
+| `vendedores` | nome_loja, documento, enderecos[], reputacao, total_vendas, ativo |
 | `produtos` | vendedor_id, nome, descricao, categoria, marca, condicao, preco, estoque, ativo |
-| `compras` | usuario_id, produto_id, vendedor_id, quantidade, preco_unitario, frete, valor_total, endereco_entrega, pagamento, status_compra, data_compra |
+| `compras` | comprador_tipo (`usuario` ou `vendedor`), comprador_id, produto_id, vendedor_id, quantidade, preco_unitario, frete, valor_total, endereco_entrega, pagamento, status_compra, data_compra |
 
 Favoritos ficam dentro do usuário (não há coleção `favoritos`).
+
+Usuário e vendedor são cadastros independentes. Os dois podem comprar (a compra pede o tipo e o ID do comprador);
+só vendedor vende, e não compra o próprio produto.
 
 ## Uso
 
@@ -32,8 +35,9 @@ sequencial (1, 2, 3...), gerado a partir da coleção `contadores`. Na atualiza�
 ## Segurança e integridade
 
 - Senhas com PBKDF2-SHA256 e salt; nunca aparecem nas consultas.
-- Índices únicos no banco: `cpf`, `email`, `documento` (um usuário pode ter várias lojas).
-- Não exclui usuário, vendedor ou produto com vínculos (compras, produtos, favoritos).
+- Índices únicos no banco: `cpf`, `email`, `documento`.
+- Excluir usuário apaga só ele (as compras ficam). Excluir vendedor apaga os produtos dele.
+  Compras nunca são apagadas junto, e produto excluído continua nos favoritos.
 - Preço da compra é copiado do produto; alterar o produto depois não muda a compra.
 - Não baixa estoque, não processa pagamento e não atualiza reputação (é um CRUD de registros).
 

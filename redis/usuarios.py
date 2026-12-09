@@ -1,4 +1,4 @@
-﻿"""CRUD da coleção `usuarios` (os favoritos ficam em favoritos.py)."""
+"""CRUD da coleção `usuarios` (os favoritos ficam em favoritos.py)."""
 import hashlib
 import hmac
 import os
@@ -87,9 +87,7 @@ def apagar(db):
     usuario = selecionar(db.usuarios, "usuário")
     if usuario is None:
         return
-    if db.vendedores.find_one({"usuario_id": usuario["_id"]}) or db.compras.find_one({"usuario_id": usuario["_id"]}):
-        print("Usuário é vendedor ou tem compras. Remova esses vínculos primeiro.")
-        return
+    # Apaga só o usuário: as compras dele continuam no banco.
     if confirmar(f"Excluir {usuario['nome']}?"):
         db.usuarios.delete_one({"_id": usuario["_id"]})
         print("Usuário excluído (favoritos saem junto).")

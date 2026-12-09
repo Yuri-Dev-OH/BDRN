@@ -1,5 +1,6 @@
-"""Menu do EX5 (Neo4j): inserir e consultar."""
+"""Menu do EX5 (Neo4j): inserir e consultar, mais favoritos."""
 import compras
+import favoritos
 import produtos
 import usuarios
 import vendedores
@@ -14,6 +15,9 @@ OPCOES = {
     "6": ("Vendedor: consultar", vendedores.consultar),
     "7": ("Produto: consultar", produtos.consultar),
     "8": ("Compra: consultar", compras.consultar),
+    "9": ("Favorito: inserir", favoritos.cadastrar),
+    "10": ("Favorito: listar", favoritos.consultar),
+    "11": ("Favorito: excluir", favoritos.apagar),
 }
 
 
